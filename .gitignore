@@ -1,0 +1,19 @@
+# Cafélingo root .gitignore
+# (web/ has its own .gitignore for node_modules, .next, .env*)
+
+# Big raw data - re-download with `overturemaps download ...`
+data/*.parquet
+data/*.parquet.state
+data/cafes.geojson
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Temporary leftover folder
+web-code/
+
+# OS / editor
+.DS_Store
+Thumbs.db
