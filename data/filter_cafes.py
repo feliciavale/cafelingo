@@ -17,6 +17,8 @@ import os
 import sys
 from pathlib import Path
 
+import csv
+
 import duckdb
 
 SRC = Path("jabodetabek_places.parquet")
@@ -50,6 +52,15 @@ BRAND_FIXES = {
     "Kopi Yor - Its Your Kopi": "Kopi Yor",
     "Bengawan Solo Coffee Indonesia": "Bengawan Solo Coffee",
 }
+
+# Places to remove by hand (wrong pin, closed, not a cafe...).
+# One row per place: id,name,reason. Kept separate so fixes survive a data refresh.
+MANUAL_REMOVALS = Path("manual_removals.csv")
+
+# Same cafe listed twice: identical name (ignoring spaces and punctuation)
+# with pins closer than this. The copy with an address, then the higher
+# confidence, is kept.
+DUPLICATE_METERS = 60
 
 # For local testing without the spatial extension (leave unset normally)
 NO_SPATIAL = os.environ.get("CAFELINGO_NO_SPATIAL") == "1"
@@ -139,6 +150,60 @@ def main() -> None:
         ORDER BY c.name
     """)
 
+    # 4) Remove places listed in manual_removals.csv
+    removed_manual = 0
+    if MANUAL_REMOVALS.exists():
+        with MANUAL_REMOVALS.open(newline="", encoding="utf-8") as f:
+            ids = [row["id"].strip() for row in csv.DictReader(f) if row.get("id", "").strip()]
+        if ids:
+            con.execute("CREATE TABLE manual_ids (id VARCHAR)")
+            con.executemany("INSERT INTO manual_ids VALUES (?)", [(i,) for i in ids])
+            removed_manual = q(con, "SELECT count(*) FROM cafes WHERE id IN (SELECT id FROM manual_ids)")[0][0]
+            con.execute("DELETE FROM cafes WHERE id IN (SELECT id FROM manual_ids)")
+
+    # 5) Remove duplicates (same name, pins within DUPLICATE_METERS)
+    con.execute("""
+        CREATE MACRO meters(a1, o1, a2, o2) AS
+            6371000 * 2 * asin(sqrt(
+                power(sin(radians(a2 - a1) / 2), 2)
+                + cos(radians(a1)) * cos(radians(a2)) * power(sin(radians(o2 - o1) / 2), 2)))
+    """)
+    con.execute(r"""
+        CREATE TABLE norm AS
+        SELECT id, lower(regexp_replace(name, '[^a-zA-Z0-9]', '', 'g')) AS nn,
+               lat, lng, confidence, address IS NOT NULL AS has_address
+        FROM cafes
+    """)
+    pairs = q(con, f"""
+        SELECT a.id, b.id FROM norm a JOIN norm b
+          ON a.nn = b.nn AND a.nn <> '' AND a.id < b.id
+         AND abs(a.lat - b.lat) < 0.001 AND abs(a.lng - b.lng) < 0.001
+         AND meters(a.lat, a.lng, b.lat, b.lng) < {DUPLICATE_METERS}
+    """)
+    parent: dict[str, str] = {}
+
+    def root(x: str) -> str:
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for a, b in pairs:
+        parent[root(a)] = root(b)
+    groups: dict[str, list[str]] = {}
+    for x in parent:
+        groups.setdefault(root(x), []).append(x)
+    rank = {r[0]: (r[1], r[2] or 0) for r in q(con, "SELECT id, has_address, confidence FROM norm")}
+    duplicate_ids = []
+    for members in groups.values():
+        members.sort(key=lambda i: (rank[i][0], rank[i][1], i), reverse=True)
+        duplicate_ids += members[1:]
+    if duplicate_ids:
+        con.execute("CREATE TABLE dup_ids (id VARCHAR)")
+        con.executemany("INSERT INTO dup_ids VALUES (?)", [(i,) for i in duplicate_ids])
+        con.execute("DELETE FROM cafes WHERE id IN (SELECT id FROM dup_ids)")
+
     # --- Summary ---------------------------------------------------------
     total = q(con, "SELECT count(*) FROM places")[0][0]
     cand = q(con, "SELECT count(*) FROM candidates")[0][0]
@@ -146,6 +211,8 @@ def main() -> None:
     print(f"\nAll places          : {total:,}")
     print(f"Cafe candidates     : {cand:,}")
     print(f"Kept after filters  : {n:,}")
+    print(f"  removed by hand   : {removed_manual:,} (manual_removals.csv)")
+    print(f"  duplicates removed: {len(duplicate_ids):,}")
 
     print("\nWhy candidates were dropped:")
     for reason, cnt in q(con, f"""

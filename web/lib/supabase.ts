@@ -24,5 +24,9 @@ export type Cafe = {
   lng: number;
   confidence: number | null;
   instagram: string | null;
+  /** Also found in OpenStreetMap (or added from it) */
+  verified: boolean;
+  /** "overture" or "osm" */
+  source: string;
   distance_m: number;
 };

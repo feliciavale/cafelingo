@@ -17,3 +17,13 @@ web-code/
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Database password and generated data (re-create with the scripts in data/)
+data/.env
+data/osm_cafes.json
+data/osm_areas.json
+data/areas.csv
+data/cafes_final.csv
+data/osm_parts/
+data/moved_pins.csv
+data/check_these_pins.csv
