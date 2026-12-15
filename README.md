@@ -4,7 +4,7 @@
 
 # Cafélingo
 
-**Live site: [https://feliciavale.vercel.app/]**
+**Live site: [feliciavale.vercel.app](https://feliciavale.vercel.app/)**
 A cafe finder for Jabodetabek (Jakarta, Bogor, Depok, Tangerang, Bekasi). Search an area or use your location, and see the cafes on a map with addresses and directions.
 
 ![Cafélingo showing every cafe inside Tanjung Duren on the map](docs/screenshot.png)
