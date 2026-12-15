@@ -12,6 +12,10 @@ const recent = new Map<string, number[]>();
 
 function tooMany(ip: string) {
   const now = Date.now();
+  // Forget addresses that have not sent a report in the last 10 minutes
+  for (const [key, list] of recent) {
+    if (list.every((t) => now - t >= WINDOW_MS)) recent.delete(key);
+  }
   const times = (recent.get(ip) ?? []).filter((t) => now - t < WINDOW_MS);
   times.push(now);
   recent.set(ip, times);

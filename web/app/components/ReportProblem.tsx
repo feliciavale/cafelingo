@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 const REASONS = [
@@ -77,6 +78,12 @@ export default function ReportProblem({ cafeId, cafeName }: Props) {
         placeholder="Optional: where is it really, or what changed?"
         className="w-full rounded-md border border-[#d9d1c4] bg-white px-3 py-2 text-base md:text-sm text-[#3b2418] placeholder:text-[#b3a396] outline-none focus:border-[#7f2503]"
       />
+      <p className="text-[11px] leading-snug text-[#8a7566]">
+        Please don&apos;t include personal information.{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-[#7f2503]">
+          How reports are used
+        </Link>
+      </p>
       {state === "error" && <p className="text-xs text-[#b0412a]">{message}</p>}
       <div className="flex gap-2">
         <button

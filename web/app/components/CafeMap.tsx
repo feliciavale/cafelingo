@@ -7,6 +7,7 @@ import type { Cafe } from "@/lib/supabase";
 import type { Place } from "@/app/api/geocode/route";
 import LocationSearch from "@/app/components/LocationSearch";
 import ReportProblem from "@/app/components/ReportProblem";
+import Link from "next/link";
 
 // Bundaran HI as the default starting point
 const DEFAULT_CENTER: [number, number] = [106.823, -6.195];
@@ -328,7 +329,10 @@ export default function CafeMap() {
           ))}
         </ul>
         <p className="border-t border-[#e4ded3] px-4 py-2 text-[11px] text-[#8a7566]">
-          Cafe data from Overture Maps Foundation. Map data from OpenStreetMap contributors.
+          Cafe data from Overture Maps Foundation. Map data from OpenStreetMap contributors.{" "}
+          <Link href="/privacy" className="underline underline-offset-2 hover:text-[#7f2503]">
+            Privacy
+          </Link>
         </p>
       </aside>
 
